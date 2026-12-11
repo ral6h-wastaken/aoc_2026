@@ -14,9 +14,14 @@ fn main() {
         .sum();
 
     println!("stage1: {res1}");
+    
+    let g: Vec<Instruction> = instructions.into_iter().flatten().collect();
+    let res2 = calculate_period(&g);
+
+    println!("stage2: {res2}");
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Instruction {
     R,
     O,
@@ -28,22 +33,8 @@ enum Instruction {
 }
 
 impl Instruction {
-    fn matches(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Instruction::R, Instruction::R) | (Instruction::R, Instruction::ANY) => true,
-            (Instruction::R, _) => false,
-            (Instruction::O, Instruction::O) | (Instruction::O, Instruction::ANY) => true,
-            (Instruction::O, _) => false,
-            (Instruction::Y, Instruction::Y) | (Instruction::Y, Instruction::ANY) => true,
-            (Instruction::Y, _) => false,
-            (Instruction::G, Instruction::G) | (Instruction::G, Instruction::ANY) => true,
-            (Instruction::G, _) => false,
-            (Instruction::B, Instruction::B) | (Instruction::B, Instruction::ANY) => true,
-            (Instruction::B, _) => false,
-            (Instruction::V, Instruction::V) | (Instruction::V, Instruction::ANY) => true,
-            (Instruction::V, _) => false,
-            (Instruction::ANY, _) => true,
-        }
+    fn matches(self, other: Self) -> bool {
+        self == other || self == Self::ANY || other == Self::ANY
     }
 }
 
@@ -67,7 +58,7 @@ fn calculate_period(instructions: &[Instruction]) -> usize {
         for (i, current) in instructions.iter().enumerate() {
             let tested_idx = i.rem_euclid(guess.len());
 
-            if current.matches(&guess[tested_idx]) {
+            if current.matches(guess[tested_idx]) {
                 if let Instruction::ANY = guess[tested_idx] {
                     guess[tested_idx] = current.clone();
                 }
