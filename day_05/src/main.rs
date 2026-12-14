@@ -8,20 +8,60 @@ fn main() {
     BufReader::new(File::open("./resources/input.txt").unwrap()).read_line(&mut input).unwrap();
 
     let instructions = parse_instructions(&input).unwrap();
-    let res1 = stage1(instructions);
+    let res1 = stage1(&instructions);
 
     println!("Stage1: {res1}");
+
+    let res2 = stage2(&instructions);
+
+    println!("Stage2: {res2}");
 }
 
-fn stage1(instructions: Vec<Instruction>) -> usize {
+fn stage1(instructions: &[Instruction]) -> usize {
     let mut unique_results: HashSet<usize> = HashSet::new();
 
-    for ins1 in &instructions {
-        for ins2 in &instructions {
-            for ins3 in &instructions {
+    for ins1 in instructions {
+        for ins2 in instructions {
+            for ins3 in instructions {
                 unique_results.insert(apply_instructions(&[*ins1, *ins2, *ins3]));
             }
         }
+    }
+
+    unique_results.iter().sum()
+}
+
+fn stage2(instructions: &[Instruction]) -> usize {
+    let mut unique_results: HashSet<usize> = HashSet::new();
+    unique_results.insert(0);   //the initial state, it can always* be obtained
+                                //* -> assuming we always have access to a non-append button :)
+
+    //the idea is that we compute all the possible values which can be obtained by combining 1, 2,
+    //3, ... , n instructions
+    //
+    //if at step n+1 no new values were produced then we stop, since no new values can be obtained
+    //(all the possible states have been reached at step n and applying any instruction would
+    //produce a value we already have seen
+
+    loop {
+        let mut newly_added = 0;
+
+        for instruction in instructions.iter() {
+            let mut newly_produced = HashSet::new();
+
+            unique_results.iter()
+                .map(|state| apply_instruction(instruction, *state))
+                .for_each(|res| {
+                    newly_produced.insert(res);
+                });
+
+            for new in newly_produced.iter() {
+                let added = unique_results.insert(*new);
+                if added { newly_added += 1 }
+            }
+        }
+
+        if newly_added == 0 { break; }
     }
 
     unique_results.iter().sum()
@@ -34,23 +74,32 @@ fn parse_instructions(literal: &str) -> Result<Vec<Instruction>, String> {
 fn apply_instructions(instructions: &[Instruction]) -> usize {
     let mut res = 0_usize;
     
-    for instruction in instructions {
-        match dbg!(instruction) {
-            Instruction::Append { n } => res = res * 10 + (*n as usize),
-            Instruction::Multiply { n } => res *= *n as usize,
-            Instruction::Divide { n } => res /= *n as usize,
+    for &instruction in instructions {
+        res = apply_instruction(&instruction, res);
+    }
+
+    res
+}
+
+fn apply_instruction(instruction: &Instruction, res: usize) -> usize {
+
+        let new_res = match instruction {
+            Instruction::Append { n } => res * 10 + (*n as usize),
+            Instruction::Multiply { n } => res * *n as usize,
+            Instruction::Divide { n } => res / *n as usize,
             Instruction::Swap { source, target } => {
                 let digits = match res {
                     i if i < 10 => 1,
                     i if i < 100 => 2,
                     i if i < 1000 => 3,
+                    i if i < 10000 => 4,
                     _ => panic!()
                 };
 
                 let old_res = res;
-                res = 0;
+                let mut res = 0;
 
-                for i in 0..dbg!(digits) {
+                for i in 0..digits {
                     // 123 -> 0th digit 3 = (123 % 10^1) / 10^0
                     // 123 -> 1st digit 2 = (123 % 10^2) / 10^1
                     // 123 -> 2nd digit 1 = (123 % 10^3) / 10^2
@@ -65,6 +114,8 @@ fn apply_instructions(instructions: &[Instruction]) -> usize {
                         res += digit * position;
                     }
                 }
+
+                res
             }, 
             Instruction::Octal => {
                 //17 = 8*2 + 1
@@ -75,7 +126,7 @@ fn apply_instructions(instructions: &[Instruction]) -> usize {
                 let mut dividend = res;
 
                 let mut counter = 0;
-                res = 0;
+                let mut res = 0;
 
                 loop {
                     res += dividend.rem_euclid(8) * 10_usize.pow(counter);
@@ -85,14 +136,13 @@ fn apply_instructions(instructions: &[Instruction]) -> usize {
                     dividend /= 8;
                     counter += 1;
                 }
+
+                res
             }
-            Instruction::Backspace => res /= 10
-        }
+            Instruction::Backspace => res / 10
+        };
 
-        dbg!(res);
-    }
-
-    res
+        if new_res >= 10_000 { res } else { new_res }
 }
 
 #[derive(Clone, Copy, Hash, Eq, PartialEq, Debug)]
@@ -247,6 +297,14 @@ mod test {
     fn test_stage1() {
         let instructions = parse_instructions("[9] [*9] [/2] [1->9] [oct] [bksp]").unwrap();
 
-        assert_eq!(stage1(instructions), 4268);
+        assert_eq!(stage1(&instructions), 4268);
     }
+
+    #[test]
+    fn test_stage2() {
+        let instructions = parse_instructions("[9] [*9] [/2] [1->9] [oct] [bksp]").unwrap();
+
+        assert_eq!(stage2(&instructions), 35332647);
+    }
+
 }
